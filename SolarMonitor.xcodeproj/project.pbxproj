@@ -66,6 +66,7 @@
 		D09E660C24009892003CC631 /* SolarMonitorTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SolarMonitorTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D09E661724009892003CC631 /* SolarMonitorUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SolarMonitorUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D09E663124009A2C003CC631 /* BaseDevice.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BaseDevice.swift; sourceTree = "<group>"; };
+		A1C0F1600000000000000001 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -112,6 +113,7 @@
 		D09E65ED24009891003CC631 = {
 			isa = PBXGroup;
 			children = (
+				A1C0F1600000000000000001 /* Shared.xcconfig */,
 				D09E65F824009891003CC631 /* SolarMonitor */,
 				D09E65F724009891003CC631 /* Products */,
 				D013EB0D24363A8E00F1BE8A /* Frameworks */,
@@ -347,6 +349,7 @@
 /* Begin XCBuildConfiguration section */
 		D09E661E24009892003CC631 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A1C0F1600000000000000001 /* Shared.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -409,6 +412,7 @@
 		};
 		D09E661F24009892003CC631 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A1C0F1600000000000000001 /* Shared.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -471,7 +475,6 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_ASSET_PATHS = "\"SolarMonitor/Preview Content\"";
-				DEVELOPMENT_TEAM = CWNCTDGDL5;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = SolarMonitor/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Solar Monitor";
@@ -499,7 +502,6 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_ASSET_PATHS = "\"SolarMonitor/Preview Content\"";
-				DEVELOPMENT_TEAM = CWNCTDGDL5;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = SolarMonitor/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Solar Monitor";
@@ -524,7 +526,6 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = CWNCTDGDL5;
 				INFOPLIST_FILE = SolarMonitorTests/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -545,7 +546,6 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = CWNCTDGDL5;
 				INFOPLIST_FILE = SolarMonitorTests/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -565,7 +565,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = CWNCTDGDL5;
 				INFOPLIST_FILE = SolarMonitorUITests/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -584,7 +583,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = CWNCTDGDL5;
 				INFOPLIST_FILE = SolarMonitorUITests/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

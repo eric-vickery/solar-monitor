@@ -9,9 +9,47 @@
 import Foundation
 import CocoaMQTT
 
+struct DetailField
+{
+    enum Kind
+    {
+        case plain      // Value followed by the unit
+        case yesNo      // 0 or 1
+        case state      // Upper case state name, such as RAMPING_UP
+        case timestamp  // Seconds since 1970
+        case text       // Long text shown under its title
+        case duration   // Seconds
+        case evseState  // OpenEVSE state number
+        case divertMode // OpenEVSE solar divert mode
+    }
+
+    let title: String
+    let topic: String
+    var unit = ""
+    var kind = Kind.plain
+    var scale = 1.0     // Converts the published number to the unit shown
+}
+
+struct DetailSection
+{
+    let title: String
+    let fields: [DetailField]
+}
+
 class MQTTDevice: BaseDevice
 {
-    static let mqttClientID = "SolarMonitor"
+    // A broker allows one connection per client ID, so each device makes its own once and keeps it
+    static let mqttClientID: String = {
+        let key = "mqtt_client_id"
+        if let clientID = UserDefaults.standard.string(forKey: key)
+        {
+            return clientID
+        }
+        // 21 characters, within the 23 that every MQTT 3.1.1 broker accepts
+        let clientID = "SolarMonitor-" + UUID().uuidString.prefix(8)
+        UserDefaults.standard.set(clientID, forKey: key)
+        return clientID
+    }()
     static let mqttPort: UInt16 = 8883
     // Combox(Solar) topics
     static let lastPublishedTime = "combox/lastPublishedTime"
@@ -25,6 +63,7 @@ class MQTTDevice: BaseDevice
     static let batteryTempFTopic = "combox/batteryTemperatureF"
     static let batteryTempCTopic = "combox/batteryTemperatureC"
     static let chargerStateTopic = "combox/chargerStatus"
+    static let lastAbsorptionExitTimeTopic = "combox/lastAbsorptionExitTime"
 
     //Brultech(House) topics
     static let mainTopic = "dashbox/main"
@@ -59,6 +98,158 @@ class MQTTDevice: BaseDevice
     static let utilityRoomTempFTopic = "dashbox/utilityRoomTempF"
     static let utilityRoomTempCTopic = "dashbox/utilityRoomTempC"
     static let houseVoltageTopic = "dashbox/houseVoltage"
+
+    // One list per column beside the Solar section. A column must be no taller than
+    // that section, so keep each to about 10 rows
+    static let detailColumns = [
+        [
+            DetailSection(title: "Solar Analyzer", fields: [
+                DetailField(title: "State", topic: "solarAnalyzer/state", kind: .state),
+                DetailField(title: "Target Solar", topic: "solarAnalyzer/targetSolar", unit: "W"),
+                DetailField(title: "Discharge Delay", topic: "solarAnalyzer/inDischargeDelay", kind: .yesNo),
+                DetailField(title: "Discharge Backoff", topic: "solarAnalyzer/inDischargeBackoff", kind: .yesNo),
+                DetailField(title: "Backoffs", topic: "solarAnalyzer/numberOfBackoffs"),
+                DetailField(title: "Hit Full Charge", topic: "solarAnalyzer/houseBatteryHitFullCharge", kind: .yesNo),
+                DetailField(title: "Given Up For Day", topic: "solarAnalyzer/givenUpForDay", kind: .yesNo)
+            ])
+        ],
+        [
+            DetailSection(title: "Analyzer Reasons", fields: [
+                DetailField(title: "Detail", topic: "solarAnalyzer/stateDetail", kind: .text),
+                DetailField(title: "Last Zero Reason", topic: "solarAnalyzer/lastZeroReason", kind: .text)
+            ])
+        ],
+        [
+            DetailSection(title: "PV & Charging", fields: [
+                DetailField(title: "PV Harvest Power", topic: "combox/harvestPowerPV", unit: "W"),
+                DetailField(title: "MPPT PV Power", topic: "combox/mpptPowerPV", unit: "W"),
+                DetailField(title: "MPPT Battery Current", topic: "combox/mpptBatteryCurrent", unit: "A"),
+                DetailField(title: "MPPT Battery Power", topic: "combox/mpptBatteryPower", unit: "W"),
+                DetailField(title: "DC Charging Power", topic: "combox/chargingPowerDC", unit: "W"),
+                DetailField(title: "DC Charging Current", topic: "combox/chargingCurrentDC", unit: "A"),
+                DetailField(title: "DC Inverting Power", topic: "combox/invertingPowerDC", unit: "W")
+            ])
+        ],
+        [
+            DetailSection(title: "Load", fields: [
+                DetailField(title: "Output Power", topic: "combox/loadOutputPower", unit: "W"),
+                DetailField(title: "Apparent Power", topic: "combox/loadOutputPowerApp", unit: "VA"),
+                DetailField(title: "Voltage", topic: "combox/loadVoltage", unit: "V"),
+                DetailField(title: "Frequency", topic: "combox/loadFrequency", unit: "Hz"),
+                DetailField(title: "Current", topic: "combox/loadCurrent", unit: "A"),
+                DetailField(title: "Line 1 Current", topic: "combox/loadCurrentLine1", unit: "A"),
+                DetailField(title: "Line 2 Current", topic: "combox/loadCurrentLine2", unit: "A"),
+                DetailField(title: "XW Power", topic: "combox/loadPowerXW", unit: "W"),
+                DetailField(title: "XW Voltage", topic: "combox/loadVoltageXW", unit: "V"),
+                DetailField(title: "XW Frequency", topic: "combox/loadFrequencyXW", unit: "Hz")
+            ])
+        ],
+        [
+            DetailSection(title: "Generator", fields: [
+                DetailField(title: "Running Since", topic: "combox/generatorRunningSince", kind: .timestamp),
+                DetailField(title: "AC Power", topic: "combox/generatorPowerAC", unit: "W"),
+                DetailField(title: "Line 1 Current", topic: "combox/generatorCurrentLine1", unit: "A"),
+                DetailField(title: "Line 2 Current", topic: "combox/generatorCurrentLine2", unit: "A"),
+                DetailField(title: "XW Power", topic: "combox/generatorPowerXW", unit: "W"),
+                DetailField(title: "XW Voltage", topic: "combox/generatorVoltageXW", unit: "V"),
+                DetailField(title: "XW Frequency", topic: "combox/generatorFrequencyXW", unit: "Hz")
+            ])
+        ],
+        [
+            DetailSection(title: "Lifetime Energy", fields: [
+                DetailField(title: "PV Input", topic: "combox/inputEnergyLifetimePV", unit: "kWh"),
+                DetailField(title: "To Battery", topic: "combox/outputEnergyLifetimeToBattery", unit: "kWh"),
+                DetailField(title: "Battery Charging", topic: "combox/batteryChargingEnergyLifetime", unit: "kWh"),
+                DetailField(title: "AC Load", topic: "combox/loadEnergyLifetimeAC", unit: "kWh"),
+                DetailField(title: "Generator Input", topic: "combox/generatorInputEnergyLifetime", unit: "kWh")
+            ]),
+            DetailSection(title: "System", fields: [
+                DetailField(title: "System Status", topic: "combox/systemStatus"),
+                DetailField(title: "Maintenance Status", topic: "combox/maintenanceStatus")
+            ])
+        ]
+    ]
+
+    // One list per House page column
+    static let houseDetailColumns = [
+        [
+            DetailSection(title: "House Extras", fields: [
+                DetailField(title: "Entry", topic: "dashbox/entry", unit: "W"),
+                DetailField(title: "Dining Room Heater", topic: "dashbox/diningRoomHeater", unit: "W"),
+                DetailField(title: "Kitchen/Dining Lights", topic: "dashbox/kitchenAndDiningRoomLights", unit: "W"),
+                DetailField(title: "Living Room Light", topic: "dashbox/livingRoomLight", unit: "W"),
+                DetailField(title: "Hall Lights & Plugs", topic: "dashbox/hallLightsAndPlugs", unit: "W"),
+                DetailField(title: "South Wall Plugs", topic: "dashbox/southWallPlugs", unit: "W"),
+                DetailField(title: "Whole House", topic: "dashbox/main", unit: "W"),
+                DetailField(title: "House Voltage", topic: "dashbox/houseVoltage", unit: "V"),
+                DetailField(title: "Refrigerator", topic: "dashbox/refrigerator", unit: "W"),
+                DetailField(title: "Washing Machine", topic: "dashbox/washingMachine", unit: "W"),
+                DetailField(title: "Dryer", topic: "dashbox/dryer", unit: "W"),
+                DetailField(title: "Utility Room Plugs", topic: "dashbox/utilityRoomPlugs", unit: "W")
+            ])
+        ]
+    ]
+
+    // Each charger publishes under its own base topic, which is set in Settings
+    private static let openEVSEBaseTopic: String = {
+        let topic = (UserDefaults.standard.string(forKey: "mqtt_openevse_topic") ?? "")
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/").union(.whitespaces))
+        return topic.isEmpty ? "openevse" : topic
+    }()
+
+    // One list per OpenEVSE page column
+    static let openEVSEColumns: [[DetailSection]] = {
+        let base = openEVSEBaseTopic
+        return [
+            [
+                DetailSection(title: "OpenEVSE", fields: [
+                    DetailField(title: "State", topic: base + "/state", kind: .evseState),
+                    DetailField(title: "Vehicle Connected", topic: base + "/vehicle", kind: .yesNo),
+                    DetailField(title: "Current", topic: base + "/amp", unit: "A", scale: 0.001),
+                    DetailField(title: "Voltage", topic: base + "/voltage", unit: "V"),
+                    DetailField(title: "Power", topic: base + "/power", unit: "W"),
+                    DetailField(title: "Pilot", topic: base + "/pilot", unit: "A"),
+                    DetailField(title: "Max Current", topic: base + "/max_current", unit: "A"),
+                    DetailField(title: "Frequency", topic: base + "/frequency", unit: "Hz", scale: 0.01)
+                ])
+            ],
+            [
+                DetailSection(title: "Charging Energy", fields: [
+                    DetailField(title: "Session Time", topic: base + "/session_elapsed", kind: .duration),
+                    DetailField(title: "Session", topic: base + "/session_energy", unit: "kWh", scale: 0.001),
+                    DetailField(title: "Today", topic: base + "/total_day", unit: "kWh"),
+                    DetailField(title: "This Week", topic: base + "/total_week", unit: "kWh"),
+                    DetailField(title: "This Month", topic: base + "/total_month", unit: "kWh"),
+                    DetailField(title: "This Year", topic: base + "/total_year", unit: "kWh"),
+                    DetailField(title: "Total", topic: base + "/total_energy", unit: "kWh"),
+                    DetailField(title: "Relay Switches", topic: base + "/total_switches")
+                ])
+            ],
+            [
+                DetailSection(title: "Charger Status", fields: [
+                    DetailField(title: "Controller Online", topic: base + "/evse_connected", kind: .yesNo),
+                    DetailField(title: "Temperature", topic: base + "/temp", unit: "C", scale: 0.1),
+                    DetailField(title: "Max Temperature", topic: base + "/temp_max", unit: "C", scale: 0.1),
+                    DetailField(title: "Divert Mode", topic: base + "/divertmode", kind: .divertMode),
+                    DetailField(title: "Manual Override", topic: base + "/manual_override", kind: .yesNo),
+                    DetailField(title: "WiFi Signal", topic: base + "/srssi", unit: "dBm"),
+                    DetailField(title: "Uptime", topic: base + "/uptime", kind: .duration)
+                ])
+            ],
+            [
+                DetailSection(title: "Vehicle & Divert", fields: [
+                    DetailField(title: "Vehicle Battery", topic: base + "/battery_level", unit: "%"),
+                    DetailField(title: "Vehicle Range", topic: base + "/battery_range"),
+                    DetailField(title: "Time To Full", topic: base + "/time_to_full_charge", kind: .duration),
+                    DetailField(title: "Charge Limit", topic: base + "/vehicle_charge_limit", unit: "%"),
+                    DetailField(title: "Charge Rate", topic: base + "/charge_rate", unit: "A"),
+                    DetailField(title: "Available Current", topic: base + "/available_current", unit: "A")
+                ])
+            ]
+        ]
+    }()
+
+    static let detailTopics = (detailColumns + houseDetailColumns + openEVSEColumns).joined().flatMap { $0.fields.map(\.topic) }
 
     var mqtt: CocoaMQTT?
     private var currentHost = ""
@@ -138,6 +329,10 @@ class MQTTDevice: BaseDevice
 
                 case MQTTDevice.chargerStateTopic:
                     self.chargerState = value
+                    break
+
+                case MQTTDevice.lastAbsorptionExitTimeTopic:
+                    self.lastAbsorptionExitTime = value
                     break
 
                 case MQTTDevice.wellPumpTopic:
@@ -221,6 +416,10 @@ class MQTTDevice: BaseDevice
                     break
 
                 default:
+                    if MQTTDevice.detailTopics.contains(message.topic)
+                    {
+                        self.details[message.topic] = value
+                    }
                     break
                 }
             }
@@ -243,6 +442,11 @@ class MQTTDevice: BaseDevice
                 mqtt.subscribe(MQTTDevice.batteryTempFTopic)
                 mqtt.subscribe(MQTTDevice.batteryTempCTopic)
                 mqtt.subscribe(MQTTDevice.chargerStateTopic)
+                mqtt.subscribe(MQTTDevice.lastAbsorptionExitTimeTopic)
+                for topic in MQTTDevice.detailTopics
+                {
+                    mqtt.subscribe(topic)
+                }
                 // House Topics
                 mqtt.subscribe(MQTTDevice.wellPumpTopic)
                 mqtt.subscribe(MQTTDevice.evChargerTopic)

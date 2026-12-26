@@ -22,6 +22,9 @@ class BaseDevice: NSObject, ObservableObject
     @Published var batteryTempF = ""
     @Published var batteryTempC = ""
     @Published var chargerState = ""
+    @Published var lastAbsorptionExitTime = ""
+    // Data for the extra pages, keyed by MQTT topic
+    @Published var details: [String: String] = [:]
     // House Data
     @Published var wellPump = ""
     @Published var evCharger = ""
