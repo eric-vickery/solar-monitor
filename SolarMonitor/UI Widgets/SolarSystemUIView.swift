@@ -30,7 +30,7 @@ struct SolarSystemUIView: View {
 
             ScrollView {
                 VStack(spacing: 8) {
-                    PagedColumns(pages: solarPages(visibleColumns: visibleColumns))
+                    PagedColumns(pages: solarPages(visibleColumns: visibleColumns), pinsFirstColumn: visibleColumns > 1)
                         .id("solar \(visibleColumns)")     // Starts over when a resize changes the page layout
                     PagedColumns(pages: housePages(visibleColumns: visibleColumns))
                         .id("house \(visibleColumns)")
@@ -51,13 +51,20 @@ struct SolarSystemUIView: View {
         return size < standardSize ? .system(size: max(size, 11), weight: .semibold) : .headline
     }
 
-    // The first page is the Solar column alone. Everything else about solar is a swipe away
+    // The first page is the Solar column alone. Everything else about solar is a swipe away.
+    // On a wide screen the Solar column stays on the left, so the other pages leave room for it
     private func solarPages(visibleColumns: Int) -> [[AnyView]] {
         let details = MQTTDevice.detailColumns.map { sections in
             AnyView(DetailsUIView(device: device, sections: sections))
         }
 
-        return [[AnyView(solarColumn)]] + pages(of: details, visibleColumns: visibleColumns)
+        if visibleColumns == 1
+        {
+            return [[AnyView(solarColumn)]] + pages(of: details, visibleColumns: visibleColumns)
+        }
+
+        let room = AnyView(Color.clear.frame(height: 0))
+        return [[AnyView(solarColumn)]] + pages(of: details, visibleColumns: visibleColumns - 1).map { [room] + $0 }
     }
 
     // The first page is the House column alone, with the other circuits a swipe away
@@ -133,22 +140,39 @@ struct SolarSystemUIView: View {
 // Pages of side by side columns, with page dots when there is more than one page
 struct PagedColumns: View {
     let pages: [[AnyView]]
+    // Keeps the first page's column on the left while the other pages swipe past beside it.
+    // Those pages must start with an empty column to make room for it
+    var pinsFirstColumn = false
 
     @State private var currentPage: Int? = 0
+    @State private var scrolled: CGFloat = 0    // How far the pages have been swiped, in points
+
+    private let columnSpacing: CGFloat = 12
+    private let pagePadding: CGFloat = 6
+    private let scrollSpace = "pages"
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(pages.indices, id: \.self) { page in
-                        HStack(alignment: .top, spacing: 12) {
+                        HStack(alignment: .top, spacing: columnSpacing) {
                             ForEach(pages[page].indices, id: \.self) { column in
                                 pages[page][column]
                                     .frame(maxWidth: .infinity)
+                                    // The pinned column is drawn over the pages, this copy only holds its space
+                                    .opacity(pinsFirstColumn && page == 0 ? 0 : 1)
+                                    .accessibilityHidden(pinsFirstColumn && page == 0)
                             }
                         }
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, pagePadding)
                         .containerRelativeFrame(.horizontal)
+                        .background {
+                            if page == 0
+                            {
+                                scrollReader
+                            }
+                        }
                     }
                 }
                 .scrollTargetLayout()
@@ -156,12 +180,46 @@ struct PagedColumns: View {
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $currentPage)
             .scrollIndicators(.never)   // .hidden still shows a scroll bar on the Mac
+            .coordinateSpace(.named(scrollSpace))
+            .overlay(alignment: .topLeading) {
+                if pinsFirstColumn
+                {
+                    pinnedColumn
+                }
+            }
 
             if pages.count > 1
             {
                 pageDots
             }
         }
+    }
+
+    // Follows the first page to find how far the pages have been swiped
+    private var scrollReader: some View {
+        GeometryReader { geometry in
+            Color.clear
+                .onChange(of: geometry.frame(in: .named(scrollSpace)).minX, initial: true) { _, x in
+                    scrolled = -x
+                }
+        }
+    }
+
+    // Fills the first page, then narrows to the left column as the next page comes in
+    private var pinnedColumn: some View {
+        GeometryReader { geometry in
+            let columns = CGFloat(pages.count > 1 ? pages[1].count : 1)
+            let fullWidth = geometry.size.width - 2 * pagePadding
+            let columnWidth = (fullWidth - (columns - 1) * columnSpacing) / columns
+            let progress = min(max(scrolled / geometry.size.width, 0), 1)
+
+            pages[0][0]
+                .frame(width: fullWidth - progress * (fullWidth - columnWidth))
+                .padding(.horizontal, pagePadding)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(Color(.systemBackground))   // Later pages slide underneath
+        }
+        .allowsHitTesting(false)    // Swipes go through to the pages
     }
 
     private var pageDots: some View {
