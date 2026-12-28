@@ -105,10 +105,9 @@ class MQTTDevice: BaseDevice
         [
             DetailSection(title: "Solar Analyzer", fields: [
                 DetailField(title: "State", topic: "solarAnalyzer/state", kind: .state),
-                DetailField(title: "Target Solar", topic: "solarAnalyzer/targetSolar", unit: "W"),
+                DetailField(title: "Waiting To Retry", topic: "solarAnalyzer/waitingToRetry", kind: .yesNo),
+                DetailField(title: "Failed Tries", topic: "solarAnalyzer/failedTries"),
                 DetailField(title: "Discharge Delay", topic: "solarAnalyzer/inDischargeDelay", kind: .yesNo),
-                DetailField(title: "Discharge Backoff", topic: "solarAnalyzer/inDischargeBackoff", kind: .yesNo),
-                DetailField(title: "Backoffs", topic: "solarAnalyzer/numberOfBackoffs"),
                 DetailField(title: "Hit Full Charge", topic: "solarAnalyzer/houseBatteryHitFullCharge", kind: .yesNo),
                 DetailField(title: "Given Up For Day", topic: "solarAnalyzer/givenUpForDay", kind: .yesNo)
             ])
